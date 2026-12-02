@@ -77,6 +77,8 @@ body {
 header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 h1 { font-family: var(--display); font-weight: 400; font-size: 34px; line-height: 1.1; margin: 0; letter-spacing: 0.01em; text-wrap: balance; }
 .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.head-r { display: flex; align-items: flex-end; gap: 12px; }
+button.btn.confirm { background: var(--minus); color: var(--on-fill); border-color: var(--minus); }
 .best { text-align: right; font-size: 12px; color: var(--muted); letter-spacing: 0.06em; }
 .best b { display: block; font-family: var(--display); font-weight: 400; font-size: 22px; color: var(--warn); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 
@@ -173,7 +175,10 @@ details ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction:
       <h1>중간 달리기</h1>
       <div class="sub">라이프를 범위 안에 붙잡고 15 스테이지를 완주하세요 (마지막 3 스테이지는 하드 모드)</div>
     </div>
-    <div class="best">최고 기록<b id="best">0</b></div>
+    <div class="head-r">
+      <div class="best">최고 기록<b id="best">0</b></div>
+      <button class="btn small" id="restartBtn" type="button">처음부터 시작</button>
+    </div>
   </header>
 
   <section aria-label="진행도">
@@ -267,7 +272,31 @@ details ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction:
     return a.slice(0, 3);
   }
 
+  var gen = 0;          /* 새 게임이 시작되면 이전 게임의 대기 중인 전환(setTimeout)을 무시하기 위한 번호 */
+  var restartTimer = null;
+
+  function resetRestartBtn() {
+    clearTimeout(restartTimer);
+    var rb = $("restartBtn");
+    rb.classList.remove("confirm");
+    rb.textContent = "처음부터 시작";
+  }
+
+  /* 진행 중에는 실수로 눌러 날리지 않도록 한 번 더 눌러야 시작한다. 게임이 끝난 뒤에는 바로 시작 */
+  function restart() {
+    if (S && !S.end && !$("restartBtn").classList.contains("confirm")) {
+      var rb = $("restartBtn");
+      rb.classList.add("confirm");
+      rb.textContent = "정말 처음부터?";
+      restartTimer = setTimeout(resetRestartBtn, 3000);
+      return;
+    }
+    newGame();
+  }
+
   function newGame() {
+    gen++;
+    resetRestartBtn();
     S = {
       life: 5, stage: 1, phase: "prep", storagePlus: 0, storageMinus: 0, cards: draw3(),
       swapUsed: false, swapMode: false, lock: false, picked: -1,
@@ -320,7 +349,9 @@ details ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction:
       }
       S.lock = true;
       render();
+      var g1 = gen;
       setTimeout(function () {
+        if (g1 !== gen) return;
         S.phase = "challenge";
         S.cards = draw3();
         S.swapUsed = false;
@@ -348,7 +379,9 @@ details ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction:
       }
       S.lock = true;
       render();
+      var g2 = gen;
       setTimeout(function () {
+        if (g2 !== gen) return;
         S.stage += 1;
         S.phase = "prep";
         S.cards = draw3();
@@ -501,6 +534,7 @@ details ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction:
     if (card) { pick(parseInt(card.getAttribute("data-i"), 10)); return; }
     if (e.target.closest && e.target.closest("#swapBtn")) { toggleSwap(); return; }
     if (e.target.closest && e.target.closest("#hintBtn")) { toggleHint(); return; }
+    if (e.target.closest && e.target.closest("#restartBtn")) { restart(); return; }
     if (e.target.closest && e.target.closest("#again")) { newGame(); }
   });
 
