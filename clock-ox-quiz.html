@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>시계 OX퀴즈</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 배치: 좌측 시계 + 우측 말풍선(좁은 화면에서도 나란히), 그 아래 O/X 버튼, 맨 아래 해설 */
+:root{
+  --display:"Jua","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  --body:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+
+  --bg:#EDF1F7;
+  --card:#FFFFFF;
+  --ink:#16203A;
+  --muted:#5B6685;
+  --line:#C9D1E4;
+  --face:#FFFFFF;
+
+  --hour:#D9363E;     /* 시침: 빨강 */
+  --minute:#1E9E62;   /* 분침: 녹색 */
+
+  --o:#2B59D6;  --on-o:#FFFFFF;
+  --x:#E5484D;  --on-x:#FFFFFF;
+
+  --good:#1E9E62; --good-ink:#0E5A37;
+  --bad:#D9363E;  --bad-ink:#8E1A21;
+  --pip-ok:#1E9E62; --pip-miss:#D9363E; --pip-cur:#2B59D6;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1424; --card:#161E36; --ink:#E8EDF8; --muted:#9AA6C6; --line:#2E3A5E; --face:#1E2848;
+    --hour:#FF6B72; --minute:#3DD68C;
+    --o:#5F86FF; --on-o:#0E1630; --x:#FF7B80; --on-x:#2B0A0D;
+    --good:#3DD68C; --good-ink:#9BF0C6; --bad:#FF6B72; --bad-ink:#FFC2C5;
+    --pip-ok:#3DD68C; --pip-miss:#FF6B72; --pip-cur:#5F86FF;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1424; --card:#161E36; --ink:#E8EDF8; --muted:#9AA6C6; --line:#2E3A5E; --face:#1E2848;
+  --hour:#FF6B72; --minute:#3DD68C;
+  --o:#5F86FF; --on-o:#0E1630; --x:#FF7B80; --on-x:#2B0A0D;
+  --good:#3DD68C; --good-ink:#9BF0C6; --bad:#FF6B72; --bad-ink:#FFC2C5;
+  --pip-ok:#3DD68C; --pip-miss:#FF6B72; --pip-cur:#5F86FF;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--body);
+  padding-block:14px 22px;
+  padding-left:max(14px,env(safe-area-inset-left,0px));
+  padding-right:max(14px,env(safe-area-inset-right,0px));
+  -webkit-tap-highlight-color:transparent;
+}
+button{font:inherit;color:inherit;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--o);outline-offset:3px}
+
+.app{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 14px}
+h1{font-family:var(--display);font-weight:400;font-size:28px;line-height:1.1;margin:0}
+.stats{display:flex;gap:12px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.stats b{color:var(--ink);font-size:16px}
+
+.pips{display:flex;gap:5px}
+.pip{flex:1;height:8px;border-radius:4px;background:var(--line)}
+.pip.cur{background:var(--pip-cur);opacity:.45}
+.pip.ok{background:var(--pip-ok)}
+.pip.miss{background:var(--pip-miss)}
+
+/* 시계 + 말풍선 */
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:22px;align-items:center;margin-top:4px}
+.clockbox{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.clockbox svg{width:100%;max-width:340px;aspect-ratio:1/1;display:block;animation:pop .35s ease-out}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 10px;font-size:12px;color:var(--muted)}
+.dot{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.dot.h{background:var(--hour)}
+.dot.m{background:var(--minute)}
+
+.clk .face{fill:var(--face);stroke:var(--ink);stroke-width:3}
+.clk .tick{stroke:var(--muted);stroke-width:1.5;stroke-linecap:round}
+.clk .tick.big{stroke:var(--ink);stroke-width:3}
+.clk .num{font-family:var(--display);font-size:17px;fill:var(--ink);text-anchor:middle;stroke:var(--face);stroke-width:3;paint-order:stroke}
+.clk .hh{stroke:var(--hour);stroke-width:8;stroke-linecap:round}
+.clk .mh{stroke:var(--minute);stroke-width:5;stroke-linecap:round}
+.clk .cap{fill:var(--ink)}
+
+.bubble{
+  position:relative;background:var(--card);border:2px solid var(--line);border-radius:22px;
+  padding:16px 12px;min-height:100px;display:flex;align-items:center;justify-content:center;text-align:center;
+  animation:pop .35s ease-out;
+}
+.bubble::before{
+  content:"";position:absolute;left:-10px;top:50%;width:16px;height:16px;margin-top:-8px;
+  background:var(--card);border-left:2px solid var(--line);border-bottom:2px solid var(--line);
+  transform:rotate(45deg);
+}
+.bubble p{margin:0;font-family:var(--display);font-size:clamp(21px,5.8vw,34px);line-height:1.35;word-break:keep-all;text-wrap:balance}
+
+/* O X 버튼 */
+.ox{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ox button{
+  height:78px;border:0;border-radius:20px;cursor:pointer;
+  font-family:var(--display);font-size:46px;line-height:1;
+  box-shadow:0 4px 0 rgba(0,0,0,.25);
+  transition:opacity .15s ease;
+}
+#bo{background:var(--o);color:var(--on-o)}
+#bx{background:var(--x);color:var(--on-x)}
+.ox button:active:not(:disabled){transform:translateY(4px);box-shadow:none}
+.ox button:disabled{cursor:default}
+.ox button.dim{opacity:.35}
+.ox button.right{outline:5px solid var(--good);outline-offset:3px}
+.ox button.shake{animation:shake .4s}
+
+/* 해설 */
+.fb{display:grid;gap:8px;justify-items:center}
+.msg{margin:0;min-height:58px;text-align:center;font-size:15px;line-height:1.5;color:var(--muted);word-break:keep-all}
+.msg b{display:block;font-family:var(--display);font-weight:400;font-size:20px}
+.msg.good b{color:var(--good-ink)}
+.msg.bad b{color:var(--bad-ink)}
+.msg.good,.msg.bad{color:var(--ink)}
+.next{
+  visibility:hidden;border:0;border-radius:14px;cursor:pointer;
+  background:var(--ink);color:var(--bg);font-family:var(--display);font-size:22px;padding:10px 32px;
+}
+.next.on{visibility:visible}
+
+/* 결과 */
+.result{
+  background:var(--card);border:1px solid var(--line);border-radius:20px;
+  padding:26px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;
+}
+.result h2{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+.result .big{font-family:var(--display);font-size:72px;line-height:1;margin:0}
+.result .big small{font-size:.4em;color:var(--muted)}
+.result p{margin:0}
+.result .sub{color:var(--muted);font-size:14px}
+.again{
+  margin-top:8px;border:0;cursor:pointer;border-radius:14px;
+  background:var(--o);color:var(--on-o);font-family:var(--display);font-size:24px;padding:12px 34px;
+  box-shadow:0 3px 0 rgba(0,0,0,.25);
+}
+.again:active{transform:translateY(3px);box-shadow:none}
+.missed{width:100%;display:grid;gap:8px;margin-top:6px}
+.missed h3{margin:0;font-size:14px;font-weight:500;color:var(--muted)}
+.mlist{display:grid;grid-template-columns:1fr;gap:8px;text-align:left}
+.mrow{display:flex;align-items:center;gap:12px;background:var(--bg);border-radius:14px;padding:8px 12px}
+.mrow .mini{width:68px;flex:none}
+.mrow .mini svg{width:100%;display:block}
+.mrow .q{font-family:var(--display);font-size:18px;line-height:1.3;word-break:keep-all}
+.mrow .a{font-size:13px;color:var(--muted);margin-top:2px;word-break:keep-all}
+
+@media (min-width:640px){
+  body{padding-block:28px 36px}
+  h1{font-size:34px}
+  .stage{gap:32px}
+  .bubble{min-height:140px;padding:22px 18px}
+  .ox button{height:90px;font-size:54px}
+  .mlist{grid-template-columns:1fr 1fr}
+}
+
+@keyframes pop{from{transform:scale(.92);opacity:.2}to{transform:scale(1);opacity:1}}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){
+  .clockbox svg,.bubble,.ox button.shake{animation:none}
+}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <h1>시계 OX퀴즈</h1>
+    <div class="stats">
+      <span>문제 <b id="qno">1</b>/10</span>
+      <span>점수 <b id="score">0</b></span>
+      <span>연속 <b id="streak">0</b></span>
+    </div>
+  </header>
+  <div class="pips" id="pips" aria-hidden="true"></div>
+
+  <section id="play">
+    <div class="stage">
+      <div class="clockbox">
+        <div id="clock" role="img" aria-label="아날로그 시계. 짧고 굵은 빨간 바늘이 시침, 길고 가는 초록 바늘이 분침이에요."></div>
+        <div class="legend"><span><i class="dot h"></i>시침</span><span><i class="dot m"></i>분침</span></div>
+      </div>
+      <div class="bubble"><p id="stmt" aria-live="polite"></p></div>
+    </div>
+
+    <div class="ox" style="margin-top:14px" role="group" aria-label="정답 고르기">
+      <button type="button" id="bo" aria-label="O 맞아요">O</button>
+      <button type="button" id="bx" aria-label="X 틀려요">X</button>
+    </div>
+
+    <div class="fb" style="margin-top:12px">
+      <p class="msg" id="msg" aria-live="polite"></p>
+      <button type="button" class="next" id="next">다음 문제</button>
+    </div>
+  </section>
+
+  <section class="result" id="result" hidden>
+    <p class="sub">10문제 끝!</p>
+    <h2 id="rTitle"></h2>
+    <p class="big" id="rScore"></p>
+    <p class="sub" id="rBest"></p>
+    <div class="missed" id="missed" hidden>
+      <h3>틀린 문제</h3>
+      <div class="mlist" id="mlist"></div>
+    </div>
+    <button type="button" class="again" id="again">다시 하기</button>
+  </section>
+</main>
+
+<script>
+(function(){
+var TOTAL=10;
+/*PURE-START*/
+function nextH(h){return h%12+1;}
+function prevH(h){return (h+10)%12+1;}
+function timeText(h,m){return m===0?h+'시 정각':h+'시 '+m+'분';}
+
+/* 말(문장)마다: text=문장, sh=문장에 나오는 시, h/m=실제로 뜻하는 시각 */
+var ALL=[];
+(function(){
+  for(var H=1;H<=12;H++){
+    for(var M=0;M<60;M+=5){
+      ALL.push({type:'at',sh:H,h:H,m:M,text:M===0?H+'시 정각입니다':H+'시 '+M+'분입니다'});
+    }
+    ALL.push({type:'half',sh:H,h:H,m:30,text:H+'시 반입니다'});
+    for(var N=5;N<=30;N+=5){
+      ALL.push({type:'past',sh:H,h:H,m:N,text:H+'시에서 '+N+'분이 지났습니다'});
+      ALL.push({type:'before',sh:H,h:prevH(H),m:60-N,text:H+'시에서 '+N+'분 전입니다'});
+    }
+  }
+})();
+
+function shuffle(a,rnd){
+  var b=a.slice(),i,j,t;
+  for(i=b.length-1;i>0;i--){j=Math.floor(rnd()*(i+1));t=b[i];b[i]=b[j];b[j]=t;}
+  return b;
+}
+function pick(a,rnd){return a[Math.floor(rnd()*a.length)];}
+
+function trueStmts(h,m){
+  return ALL.filter(function(s){return s.h===h&&s.m===m;});
+}
+/* 틀린 말: 시계와 다른 시각을 뜻하는 말. 대부분은 시계의 시 근처(같은 시, 앞뒤 시)에서 뽑아 헷갈리게 한다 */
+function falseStmt(h,m,rnd,used){
+  var wrong=ALL.filter(function(s){return !(s.h===h&&s.m===m)&&!used[s.text];});
+  var near=wrong.filter(function(s){return s.sh===h||s.sh===nextH(h)||s.sh===prevH(h);});
+  return pick(rnd()<0.85&&near.length?near:wrong,rnd);
+}
+/* 같은 시각의 다른 표현들 (해설용) */
+function equiv(h,m){
+  var alts=[];
+  if(m===30) alts.push(h+'시 반');
+  else if(m>30) alts.push(nextH(h)+'시에서 '+(60-m)+'분 전');
+  else if(m>=5) alts.push(h+'시에서 '+m+'분이 지난 시각');
+  return {base:timeText(h,m),alts:alts};
+}
+function makeRound(rnd){
+  var times=[],h,m,i;
+  for(h=1;h<=12;h++)for(m=0;m<60;m+=5)times.push({h:h,m:m});
+  times=shuffle(times,rnd).slice(0,TOTAL);
+  var truths=[];
+  for(i=0;i<TOTAL;i++)truths.push(i<TOTAL/2);
+  truths=shuffle(truths,rnd);
+  var used={},qs=[];
+  times.forEach(function(t,k){
+    var s;
+    if(truths[k]){
+      var all=trueStmts(t.h,t.m),fresh=all.filter(function(x){return !used[x.text];});
+      s=pick(fresh.length?fresh:all,rnd);
+    }else{
+      s=falseStmt(t.h,t.m,rnd,used);
+    }
+    used[s.text]=1;
+    qs.push({h:t.h,m:t.m,stmt:s,truth:truths[k]});
+  });
+  return qs;
+}
+function clockSVG(h,m){
+  var out='<svg class="clk" viewBox="0 0 200 200" aria-hidden="true"><circle class="face" cx="100" cy="100" r="95"/>';
+  var i,a,s,c;
+  for(i=0;i<60;i++){
+    a=i*6*Math.PI/180;s=Math.sin(a);c=Math.cos(a);
+    var r1=i%5===0?79:85;
+    out+='<line class="tick'+(i%5===0?' big':'')+'" x1="'+(100+r1*s).toFixed(2)+'" y1="'+(100-r1*c).toFixed(2)+'" x2="'+(100+91*s).toFixed(2)+'" y2="'+(100-91*c).toFixed(2)+'"/>';
+  }
+  function hand(cls,deg,len,tail){
+    var r=deg*Math.PI/180,sn=Math.sin(r),cs=Math.cos(r);
+    return '<line class="'+cls+'" x1="'+(100-tail*sn).toFixed(2)+'" y1="'+(100+tail*cs).toFixed(2)+'" x2="'+(100+len*sn).toFixed(2)+'" y2="'+(100-len*cs).toFixed(2)+'"/>';
+  }
+  out+=hand('hh',(h%12)*30+m*0.5,42,8);
+  out+=hand('mh',m*6,62,10);
+  out+='<circle class="cap" cx="100" cy="100" r="6"/>';
+  for(i=1;i<=12;i++){
+    a=i*30*Math.PI/180;
+    out+='<text class="num" x="'+(100+70*Math.sin(a)).toFixed(2)+'" y="'+(100-70*Math.cos(a)).toFixed(2)+'" dy=".35em">'+i+'</text>';
+  }
+  return out+'</svg>';
+}
+/*PURE-END*/
+
+var $=function(id){return document.getElementById(id);};
+var qs,qi,score,streak,locked,results,best=0;
+try{best=parseInt(localStorage.getItem('clock-ox-best')||'0',10)||0;}catch(e){}
+
+function renderPips(){
+  var html='',i,c;
+  for(i=0;i<TOTAL;i++){
+    c=i<results.length?(results[i]?'ok':'miss'):(i===qi?'cur':'');
+    html+='<span class="pip '+c+'"></span>';
+  }
+  $('pips').innerHTML=html;
+}
+function renderStats(){
+  $('qno').textContent=Math.min(qi+1,TOTAL);
+  $('score').textContent=score;
+  $('streak').textContent=streak;
+}
+function showQuestion(){
+  var q=qs[qi];
+  locked=false;
+  $('clock').innerHTML=clockSVG(q.h,q.m);
+  $('stmt').textContent=q.stmt.text;
+  ['bo','bx'].forEach(function(id){
+    var b=$(id);b.disabled=false;b.className='';
+  });
+  var m=$('msg');
+  m.className='msg';
+  m.textContent='시계를 보고, 말이 맞으면 O 틀리면 X를 눌러요.';
+  var n=$('next');n.className='next';
+  n.textContent=qi===TOTAL-1?'결과 보기':'다음 문제';
+  renderPips();renderStats();
+}
+function answer(choice){
+  if(locked)return;
+  locked=true;
+  var q=qs[qi],ok=choice===q.truth;
+  results.push(ok);
+  if(ok){score++;streak++;}else streak=0;
+  var bo=$('bo'),bx=$('bx');
+  bo.disabled=bx.disabled=true;
+  [[bo,true],[bx,false]].forEach(function(p){
+    if(p[1]===q.truth)p[0].classList.add('right');
+    else{p[0].classList.add('dim');if(!ok)p[0].classList.add('shake');}
+  });
+  var e=equiv(q.h,q.m);
+  var detail='시계는 '+e.base+'이에요.';
+  if(e.alts.length)detail+=' '+e.alts.join(', ')+'이라고도 해요.';
+  if(!q.truth&&q.stmt.type!=='at')detail='이 말은 '+timeText(q.stmt.h,q.stmt.m)+'이에요. '+detail;
+  var m=$('msg');
+  m.className='msg '+(ok?'good':'bad');
+  m.innerHTML='<b>'+(ok?'정답!':'아쉬워요!')+'</b>'+detail;
+  var n=$('next');n.className='next on';
+  n.focus({preventScroll:true});
+  renderPips();renderStats();
+}
+function advance(){
+  if(!locked)return;
+  qi++;
+  if(qi>=TOTAL)showResult();else showQuestion();
+}
+function showResult(){
+  $('play').hidden=true;
+  $('result').hidden=false;
+  var isBest=score>best;
+  if(isBest){best=score;try{localStorage.setItem('clock-ox-best',String(best));}catch(e){}}
+  $('rTitle').textContent=score===TOTAL?'모두 맞혔어요!':score>=8?'아주 잘했어요!':score>=5?'좋아요, 조금만 더!':'다시 도전해 봐요';
+  $('rScore').innerHTML=score+'<small> / '+TOTAL+'</small>';
+  $('rBest').textContent=isBest?'새 최고 점수예요!':'최고 점수 '+best+'점';
+  var list=$('mlist'),html='';
+  qs.forEach(function(q,i){
+    if(results[i])return;
+    html+='<div class="mrow"><div class="mini">'+clockSVG(q.h,q.m)+'</div><div><div class="q">“'+q.stmt.text+'”</div>'+
+      '<div class="a">정답 '+(q.truth?'O':'X')+' · 시계는 '+timeText(q.h,q.m)+'</div></div></div>';
+  });
+  list.innerHTML=html;
+  $('missed').hidden=!html;
+  $('again').focus({preventScroll:true});
+  renderPips();
+}
+function newRound(){
+  qs=makeRound(Math.random);
+  qi=0;score=0;streak=0;results=[];
+  $('result').hidden=true;
+  $('play').hidden=false;
+  showQuestion();
+}
+
+$('bo').addEventListener('click',function(){answer(true);});
+$('bx').addEventListener('click',function(){answer(false);});
+$('next').addEventListener('click',advance);
+$('again').addEventListener('click',newRound);
+document.addEventListener('keydown',function(e){
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(!$('result').hidden)return;
+  var k=e.key;
+  if(['o','O','ㅐ','1','ArrowLeft'].indexOf(k)>-1)answer(true);
+  else if(['x','X','ㅌ','2','ArrowRight'].indexOf(k)>-1)answer(false);
+});
+newRound();
+})();
+</script>
+</body>
+</html>
